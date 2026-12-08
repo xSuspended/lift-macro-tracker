@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { DietPlansCard } from '@/components/diet-plans-card';
 import { ExportData } from '@/components/export-data';
 import { TargetsForm } from '@/components/targets-form';
 import { UnitSetting } from '@/components/unit-setting';
@@ -30,6 +31,8 @@ export default function Settings() {
       </View>
 
       <TargetsForm />
+
+      <DietPlansCard />
 
       <UnitSetting />
 

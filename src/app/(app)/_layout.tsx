@@ -31,6 +31,8 @@ export default function AppLayout() {
         <Stack.Screen name="routine/[id]" options={{ headerShown: true, title: 'Routine' }} />
         <Stack.Screen name="food/add" options={{ headerShown: true, title: 'Add food' }} />
         <Stack.Screen name="food/edit" options={{ headerShown: true, title: 'Food' }} />
+        <Stack.Screen name="plan/[id]" options={{ headerShown: true, title: 'Diet plan' }} />
+        <Stack.Screen name="plan/add" options={{ headerShown: true, title: 'Add to plan' }} />
       </Stack>
     </UnitsProvider>
   );
