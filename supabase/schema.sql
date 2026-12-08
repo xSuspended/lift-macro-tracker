@@ -20,6 +20,8 @@ create table public.profiles (
   target_protein_g numeric(6, 1),
   target_carbs_g numeric(6, 1),
   target_fat_g numeric(6, 1),
+  -- Whose recommended daily fibre, vitamin and mineral amounts to compare with.
+  nutrient_group text check (nutrient_group in ('men_19_30', 'men_31_50', 'women_19_30', 'women_31_50')),
   created_at timestamptz not null default now()
 );
 
@@ -179,6 +181,8 @@ create table public.foods (
   source text not null default 'custom',
   -- The id this food has in that external database, so we cache each one once.
   source_ref text,
+  -- Fibre, vitamins and minerals per 100 g, e.g. {"fiber_g": 2.6, "vitamin_c_mg": 8.7}.
+  nutrients jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -378,6 +382,20 @@ select
   round(sum(fat_g), 1) as fat_g
 from public.food_logs
 group by user_id, logged_on;
+
+-- Each day's total of every fibre, vitamin and mineral value, from logged foods.
+create view public.daily_nutrients
+with (security_invoker = on) as
+select
+  l.user_id,
+  l.logged_on,
+  n.key as nutrient,
+  round(sum(n.value::numeric * l.grams / 100), 3) as amount
+from public.food_logs l
+join public.foods f on f.id = l.food_id
+cross join lateral jsonb_each_text(coalesce(f.nutrients, '{}'::jsonb)) as n
+where l.grams is not null
+group by l.user_id, l.logged_on, n.key;
 
 -- One row per exercise per workout: the numbers the Progress charts plot.
 -- Warm-up sets are excluded. Estimated 1RM uses the Epley formula.
