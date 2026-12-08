@@ -125,7 +125,18 @@ export function DayPlan({ day, logs, onLogged }: Props) {
                 <Text style={[styles.percent, { color: accuracyColor(dayAccuracy) }]}>{Math.round(dayAccuracy)}%</Text>
               ) : null}
             </View>
-            {dayAccuracy === null ? <Text style={styles.dim}>Log what you eat and this shows how closely it matches the plan.</Text> : null}
+            {plan.items.length === 0 ? (
+              <>
+                <Text style={styles.text}>“{plan.name}” has no foods yet.</Text>
+                <Button
+                  label="Add foods to this plan"
+                  onPress={() => router.push({ pathname: '/plan/[id]', params: { id: plan.id } })}
+                  variant="secondary"
+                />
+              </>
+            ) : dayAccuracy === null ? (
+              <Text style={styles.dim}>Log what you eat and this shows how closely it matches the plan.</Text>
+            ) : null}
             <Text style={styles.dim}>
               Eaten {formatNumber(Math.round(eatenDay.kcal))} of {formatNumber(Math.round(plannedDay.kcal))} kcal
             </Text>
