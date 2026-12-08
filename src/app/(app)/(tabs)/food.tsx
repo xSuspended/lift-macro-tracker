@@ -5,10 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AmountSheet } from '@/components/amount-sheet';
 import { Button } from '@/components/button';
+import { DayPlan } from '@/components/day-plan';
 import { MacroTotals } from '@/components/macro-totals';
 import { MealSection } from '@/components/meal-section';
 import { NamePrompt } from '@/components/name-prompt';
 import { LoadingScreen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { confirm } from '@/lib/confirm';
 import { addDays, describeDay, todayKey } from '@/lib/dates';
 import {
@@ -28,8 +30,10 @@ import type { DayTotals, Food, FoodLog, Meal, Targets } from '@/lib/types';
 
 type Loaded = { day: string; logs: FoodLog[]; totals: DayTotals[]; targets: Targets };
 type Editing = { log: FoodLog; food: Food };
+type Mode = 'log' | 'plan';
 
 export default function FoodTab() {
+  const [mode, setMode] = useState<Mode>('log');
   const [day, setDay] = useState(todayKey);
   const [data, setData] = useState<Loaded | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -100,6 +104,15 @@ export default function FoodTab() {
   return (
     <>
       <ScrollView contentContainerStyle={styles.content}>
+        <Segmented
+          options={[
+            { key: 'log', label: 'Log' },
+            { key: 'plan', label: 'Plan' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+
         <View style={styles.dayBar}>
           <Pressable
             accessibilityLabel="Previous day"
@@ -126,15 +139,17 @@ export default function FoodTab() {
           </View>
         ) : null}
 
-        {targets ? <MacroTotals totals={dayTotals} targets={targets} /> : null}
+        {mode === 'plan' ? <DayPlan day={day} logs={logs} onLogged={load} /> : null}
 
-        {targets && !hasAllTargets ? (
+        {mode === 'log' && targets ? <MacroTotals totals={dayTotals} targets={targets} /> : null}
+
+        {mode === 'log' && targets && !hasAllTargets ? (
           <Pressable onPress={() => router.navigate('/settings')}>
             <Text style={styles.hint}>Set your calorie and macro targets in Settings to track against them →</Text>
           </Pressable>
         ) : null}
 
-        {current && logs.length === 0 ? (
+        {mode === 'log' && current && logs.length === 0 ? (
           <Button
             label={`Copy food from ${previousDayPhrase}`}
             onPress={handleCopyPreviousDay}
@@ -143,16 +158,18 @@ export default function FoodTab() {
           />
         ) : null}
 
-        {MEALS.map((meal) => (
-          <MealSection
-            key={meal.key}
-            label={meal.label}
-            logs={logs.filter((log) => log.meal === meal.key)}
-            onAdd={() => openAdd(meal.key)}
-            onPressLog={handlePressLog}
-            onSaveMeal={() => setSavingMeal(meal.key)}
-          />
-        ))}
+        {mode === 'log'
+          ? MEALS.map((meal) => (
+              <MealSection
+                key={meal.key}
+                label={meal.label}
+                logs={logs.filter((log) => log.meal === meal.key)}
+                onAdd={() => openAdd(meal.key)}
+                onPressLog={handlePressLog}
+                onSaveMeal={() => setSavingMeal(meal.key)}
+              />
+            ))
+          : null}
       </ScrollView>
 
       <AmountSheet
