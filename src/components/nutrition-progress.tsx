@@ -3,12 +3,16 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { accuracyColor } from '@/components/day-plan';
+import { LineChart } from '@/components/line-chart';
 import { MacroChart } from '@/components/macro-chart';
 import { MacroTotals } from '@/components/macro-totals';
 import { Segmented } from '@/components/segmented';
-import { addDays, todayKey } from '@/lib/dates';
+import { addDays, fromDateKey, todayKey } from '@/lib/dates';
+import { listDietPlans, listPlanDays, listPlanTotals, planIdForDay } from '@/lib/diet-plans';
 import { getTargets, listDayTotals } from '@/lib/food';
 import { errorMessage } from '@/lib/format';
+import { macroAccuracy, planDayTotals } from '@/lib/plan-accuracy';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { DayTotals, Targets } from '@/lib/types';
 
@@ -24,15 +28,30 @@ const LONGEST = 30;
 /** Calories and macros: today's breakdown, or a line per day over a week or month. */
 export function NutritionProgress() {
   const [range, setRange] = useState<Range>('week');
-  const [data, setData] = useState<{ totals: DayTotals[]; targets: Targets } | null>(null);
+  const [data, setData] = useState<{
+    totals: DayTotals[];
+    targets: Targets;
+    accuracy: { day: string; value: number }[];
+    hasPlan: boolean;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Load a month once; the week and today are just the end of it.
   const load = useCallback(() => {
     setError(null);
     const today = todayKey();
-    Promise.all([listDayTotals(addDays(today, -(LONGEST - 1)), today), getTargets()])
-      .then(([totals, targets]) => setData({ totals, targets }))
+    const from = addDays(today, -(LONGEST - 1));
+    Promise.all([listDayTotals(from, today), getTargets(), listDietPlans(), listPlanTotals(), listPlanDays(from, today)])
+      .then(([totals, targets, plans, planTotals, planDays]) => {
+        const activeId = plans.find((p) => p.is_active)?.id ?? null;
+        // Each day with food, scored against the plan that day followed.
+        const accuracy = totals.flatMap((t) => {
+          const planId = planIdForDay(t.logged_on, planDays, activeId);
+          const score = planId ? macroAccuracy(t, planDayTotals(planTotals, planId)) : null;
+          return score === null ? [] : [{ day: t.logged_on, value: score }];
+        });
+        setData({ totals, targets, accuracy, hasPlan: plans.length > 0 });
+      })
       .catch((e) => setError(errorMessage(e)));
   }, []);
   useFocusEffect(load);
@@ -82,11 +101,40 @@ export function NutritionProgress() {
       {range !== 'day' && data ? (
         <Text style={styles.hintText}>Hover over or touch the chart to see a day's numbers.</Text>
       ) : null}
+      {range !== 'day' && data?.hasPlan ? <PlanAccuracy points={data.accuracy.filter((p) => p.day >= days[0])} /> : null}
+    </View>
+  );
+}
+
+/** How closely each day matched the diet plan, as a line. */
+function PlanAccuracy({ points }: { points: { day: string; value: number }[] }) {
+  const average = points.length ? points.reduce((sum, p) => sum + p.value, 0) / points.length : null;
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.label}>Plan accuracy</Text>
+        {average !== null ? (
+          <Text style={[styles.average, { color: accuracyColor(average) }]}>{Math.round(average)}% average</Text>
+        ) : null}
+      </View>
+      {points.length >= 2 ? (
+        <LineChart
+          points={points.map((p) => ({
+            label: fromDateKey(p.day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+            value: Math.round(p.value),
+          }))}
+          unit="%"
+          color={colors.success}
+        />
+      ) : (
+        <Text style={styles.dim}>Log food on at least two days to see how closely you follow your plan.</Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  average: { fontSize: 14, fontWeight: '700' },
   gap: { gap: spacing.md },
   error: { color: colors.danger, fontSize: 16 },
   card: {
