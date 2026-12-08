@@ -5,10 +5,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { ErrorScreen, LoadingScreen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { UsdaNutrientsSheet } from '@/components/usda-nutrients-sheet';
 import { confirm } from '@/lib/confirm';
 import { createFood, deleteFood, getFood, updateFood, type FoodInput } from '@/lib/food';
 import { errorMessage, formatNumber } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
+import { NUTRIENTS, saveFoodNutrients, type NutrientValues } from '@/lib/nutrients';
 import { colors, spacing } from '@/lib/theme';
 
 type Fields = {
@@ -20,15 +22,19 @@ type Fields = {
   fat: string;
   servingName: string;
   servingGrams: string;
+  fiber: string;
 };
 
-const BLANK: Fields = { name: '', brand: '', kcal: '', protein: '', carbs: '', fat: '', servingName: '', servingGrams: '' };
+const BLANK: Fields = { name: '', brand: '', kcal: '', protein: '', carbs: '', fat: '', servingName: '', servingGrams: '', fiber: '' };
 
 /** Create a food from its nutrition label, or edit one of yours. */
 export default function EditFoodScreen() {
   const params = useLocalSearchParams<{ id?: string; name?: string }>();
   const editingId = params.id;
   const [fields, setFields] = useState<Fields | null>(editingId ? null : { ...BLANK, name: params.name ?? '' });
+  // Fibre, vitamins and minerals per 100 g; fibre is also editable as a field.
+  const [nutrients, setNutrients] = useState<NutrientValues | null>(null);
+  const [usdaOpen, setUsdaOpen] = useState(false);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +42,8 @@ export default function EditFoodScreen() {
     if (!editingId) return;
     setError(null);
     getFood(editingId)
-      .then((food) =>
+      .then((food) => {
+        setNutrients(food.nutrients);
         setFields({
           name: food.name,
           brand: food.brand ?? '',
@@ -46,8 +53,9 @@ export default function EditFoodScreen() {
           fat: formatNumber(food.fat_per_100g),
           servingName: food.serving_name ?? '',
           servingGrams: food.serving_grams ? formatNumber(food.serving_grams) : '',
-        }),
-      )
+          fiber: food.nutrients?.fiber_g !== undefined ? formatNumber(food.nutrients.fiber_g) : '',
+        });
+      })
       .catch((e) => setError(errorMessage(e)));
   }, [editingId]);
 
@@ -56,6 +64,7 @@ export default function EditFoodScreen() {
   if (!fields) return error ? <ErrorScreen message={error} onRetry={loadFood} /> : <LoadingScreen />;
 
   const set = (key: keyof Fields) => (text: string) => setFields({ ...fields, [key]: text });
+  const knownCount = NUTRIENTS.filter((n) => n.key !== 'fiber_g' && nutrients?.[n.key] !== undefined).length;
 
   function parse(): FoodInput | string {
     const f = fields!;
@@ -70,6 +79,8 @@ export default function EditFoodScreen() {
     if (servingGrams !== null && (!Number.isFinite(servingGrams) || servingGrams <= 0)) {
       return 'Serving size must be a number of grams above zero.';
     }
+    const fiber = num(f.fiber);
+    if (!Number.isFinite(fiber) || fiber < 0 || fiber > 100) return 'Fibre per 100 g must be a number from 0 to 100.';
 
     return {
       name: f.name.trim(),
@@ -92,8 +103,18 @@ export default function EditFoodScreen() {
     setError(null);
     setBusy('save');
     try {
-      if (editingId) await updateFood(editingId, food);
-      else await createFood(food);
+      // A typed fibre value joins whatever vitamins the food already has.
+      const fiberText = fields!.fiber.trim();
+      const merged: NutrientValues | null =
+        fiberText === ''
+          ? nutrients
+          : { ...(nutrients ?? {}), fiber_g: Number(fiberText.replace(',', '.')) };
+      if (editingId) {
+        await updateFood(editingId, food);
+        await saveFoodNutrients(editingId, merged);
+      } else {
+        await createFood({ ...food, nutrients: merged });
+      }
       goBack('/food');
     } catch (e) {
       setError(errorMessage(e));
@@ -157,6 +178,21 @@ export default function EditFoodScreen() {
           </View>
         </View>
 
+        <Text style={styles.section}>Fibre and vitamins (optional)</Text>
+        <Text style={styles.hint}>Used by the Food tab’s Nutrients view. Fibre is on most labels.</Text>
+        <View style={styles.grid}>
+          <View style={styles.cell}>
+            <TextField label="Fibre per 100 g (g)" value={fields.fiber} onChangeText={set('fiber')} keyboardType="decimal-pad" placeholder="0" />
+          </View>
+          <View style={styles.cell} />
+        </View>
+        <Text style={styles.dim}>
+          {knownCount > 0
+            ? `${knownCount} of ${NUTRIENTS.length} vitamins and minerals known.`
+            : 'No vitamins or minerals yet.'}
+        </Text>
+        <Button label="Fill vitamins from USDA" onPress={() => setUsdaOpen(true)} variant="secondary" disabled={!fields.name.trim()} />
+
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Button label="Save food" onPress={handleSave} loading={busy === 'save'} disabled={busy !== null} />
@@ -164,6 +200,17 @@ export default function EditFoodScreen() {
           <Button label="Delete food" onPress={handleDelete} variant="danger" loading={busy === 'delete'} disabled={busy !== null} />
         ) : null}
       </ScrollView>
+
+      <UsdaNutrientsSheet
+        visible={usdaOpen}
+        initialQuery={fields.name}
+        onClose={() => setUsdaOpen(false)}
+        onPick={(found) => {
+          setNutrients(found);
+          setFields({ ...fields, fiber: found.fiber_g !== undefined ? formatNumber(found.fiber_g) : fields.fiber });
+          setUsdaOpen(false);
+        }}
+      />
     </>
   );
 }
@@ -179,6 +226,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   hint: { color: colors.textDim, fontSize: 14, marginTop: -spacing.sm },
+  dim: { color: colors.textDim, fontSize: 14 },
   grid: { flexDirection: 'row', gap: spacing.md },
   cell: { flex: 1 },
   error: { color: colors.danger, fontSize: 15 },
