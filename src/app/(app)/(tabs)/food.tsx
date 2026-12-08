@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AmountSheet } from '@/components/amount-sheet';
 import { Button } from '@/components/button';
+import { DayNutrients } from '@/components/day-nutrients';
 import { DayPlan } from '@/components/day-plan';
 import { MacroTotals } from '@/components/macro-totals';
 import { MealSection } from '@/components/meal-section';
@@ -30,7 +31,7 @@ import type { DayTotals, Food, FoodLog, Meal, Targets } from '@/lib/types';
 
 type Loaded = { day: string; logs: FoodLog[]; totals: DayTotals[]; targets: Targets };
 type Editing = { log: FoodLog; food: Food };
-type Mode = 'log' | 'plan';
+type Mode = 'log' | 'plan' | 'nutrients';
 
 export default function FoodTab() {
   const [mode, setMode] = useState<Mode>('log');
@@ -108,6 +109,7 @@ export default function FoodTab() {
           options={[
             { key: 'log', label: 'Log' },
             { key: 'plan', label: 'Plan' },
+            { key: 'nutrients', label: 'Nutrients' },
           ]}
           value={mode}
           onChange={setMode}
@@ -140,6 +142,8 @@ export default function FoodTab() {
         ) : null}
 
         {mode === 'plan' ? <DayPlan day={day} logs={logs} onLogged={load} /> : null}
+
+        {mode === 'nutrients' ? <DayNutrients day={day} logs={logs} /> : null}
 
         {mode === 'log' && targets ? <MacroTotals totals={dayTotals} targets={targets} /> : null}
 
