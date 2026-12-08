@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ScanLabel } from '@/components/scan-label';
 import { ErrorScreen, LoadingScreen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { UsdaNutrientsSheet } from '@/components/usda-nutrients-sheet';
@@ -149,7 +150,20 @@ export default function EditFoodScreen() {
         <TextField label="Brand (optional)" value={fields.brand} onChangeText={set('brand')} placeholder="e.g. Fage" />
 
         <Text style={styles.section}>Per 100 g</Text>
-        <Text style={styles.hint}>Copy these from the “per 100 g” column of the nutrition label.</Text>
+        <Text style={styles.hint}>Copy these from the “per 100 g” column of the nutrition label, or scan it.</Text>
+        <ScanLabel
+          onRead={(v) => {
+            const show = (n: number | null, current: string) => (n === null ? current : formatNumber(n));
+            setFields({
+              ...fields,
+              kcal: show(v.kcal, fields.kcal),
+              protein: show(v.protein, fields.protein),
+              carbs: show(v.carbs, fields.carbs),
+              fat: show(v.fat, fields.fat),
+              fiber: show(v.fiber, fields.fiber),
+            });
+          }}
+        />
         <View style={styles.grid}>
           <View style={styles.cell}>
             <TextField label="Calories (kcal)" value={fields.kcal} onChangeText={set('kcal')} keyboardType="decimal-pad" placeholder="0" />
