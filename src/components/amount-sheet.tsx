@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -22,14 +22,18 @@ type Props = {
   deleteLabel?: string;
   /** A line of help shown above the amount. */
   note?: string;
+  /** Shown above the note, e.g. a choice that changes the starting amount. */
+  extra?: ReactNode;
+  /** Changing this starts the amount over from `initialGrams`. */
+  resetKey?: string;
 };
 
 /** Choose how much of a food, in servings or grams, with a live nutrition preview. */
-export function AmountSheet({ food, onClose, ...rest }: Props) {
+export function AmountSheet({ food, onClose, resetKey, ...rest }: Props) {
   return (
     <Sheet visible={food !== null} title={food?.name ?? ''} onClose={onClose}>
       {/* Keyed by food so the amount starts fresh for each food. */}
-      {food ? <AmountForm key={food.id} food={food} {...rest} /> : null}
+      {food ? <AmountForm key={`${food.id}-${resetKey ?? ''}`} food={food} {...rest} /> : null}
     </Sheet>
   );
 }
@@ -42,7 +46,8 @@ function AmountForm({
   onDelete,
   deleteLabel = 'Remove from diary',
   note,
-}: Omit<Props, 'onClose'> & { food: Food }) {
+  extra,
+}: Omit<Props, 'onClose' | 'resetKey'> & { food: Food }) {
   const servingGrams = food.serving_grams && food.serving_grams > 0 ? food.serving_grams : null;
   const startGrams = initialGrams ?? servingGrams ?? 100;
   const startInServings = servingGrams !== null && Number.isInteger((startGrams / servingGrams) * 2);
@@ -80,6 +85,7 @@ function AmountForm({
         {formatNumber(food.kcal_per_100g)} kcal per 100 g
       </Text>
 
+      {extra}
       {note ? <Text style={styles.note}>{note}</Text> : null}
 
       {servingGrams ? (

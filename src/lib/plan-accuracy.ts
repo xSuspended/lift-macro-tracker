@@ -70,39 +70,57 @@ function listNames(names: string[]) {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-const MACRO_INFO = [
-  { key: 'protein', per100: 'protein_per_100g', kcalPerGram: 4, label: 'protein' },
-  { key: 'carbs', per100: 'carbs_per_100g', kcalPerGram: 4, label: 'carbs' },
-  { key: 'fat', per100: 'fat_per_100g', kcalPerGram: 9, label: 'fat' },
-] as const;
+/** What a swap can be matched on. */
+export type SwapTarget = 'kcal' | 'protein' | 'carbs' | 'fat';
 
-/**
- * How much of `food` replaces a planned food: enough to give the same grams of
- * the macro the planned food is mostly there for (carbs for potatoes, protein
- * for chicken). Rounded to 5 g. null when `food` has none of that macro.
- */
-export function swapAmount(item: DietPlanItem, food: Food) {
-  const main = mainMacro(item.food);
-  const plannedGrams = (Number(item.food[main.per100]) * Number(item.grams)) / 100;
-  const per100 = Number(food[main.per100]);
-  if (per100 <= 0 || plannedGrams <= 0) return null;
-  const grams = Math.max(5, Math.round((plannedGrams / per100) * 20) * 5);
-  const kcal = (Number(food.kcal_per_100g) * grams) / 100;
-  const plannedKcal = (Number(item.food.kcal_per_100g) * Number(item.grams)) / 100;
-  return {
-    grams,
-    note:
-      `${grams} g ${food.name} ≈ ${Math.round(plannedGrams)} g ${main.label}, the same as ` +
-      `${formatGrams(item.grams)} g ${item.food.name}.\n` +
-      `Calories: ${Math.round(kcal)} kcal, against ${Math.round(plannedKcal)} kcal planned.`,
-  };
-}
+export const SWAP_TARGETS = [
+  { key: 'kcal', label: 'Calories', per100: 'kcal_per_100g', unit: 'kcal', kcalPerGram: 1 },
+  { key: 'protein', label: 'Protein', per100: 'protein_per_100g', unit: 'g protein', kcalPerGram: 4 },
+  { key: 'carbs', label: 'Carbs', per100: 'carbs_per_100g', unit: 'g carbs', kcalPerGram: 4 },
+  { key: 'fat', label: 'Fat', per100: 'fat_per_100g', unit: 'g fat', kcalPerGram: 9 },
+] as const satisfies readonly { key: SwapTarget; label: string; per100: keyof Food; unit: string; kcalPerGram: number }[];
+
+const MACROS_ONLY = SWAP_TARGETS.filter((t) => t.key !== 'kcal');
+
+/** More than this, or 4× the planned amount, is too much to suggest. */
+const MAX_SWAP_GRAMS = 1000;
 
 /** The macro a food is mostly there for: the one giving it the most calories. */
 export function mainMacro(food: Food) {
-  return MACRO_INFO.reduce((best, m) =>
+  return MACROS_ONLY.reduce((best, m) =>
     Number(food[m.per100]) * m.kcalPerGram > Number(food[best.per100]) * best.kcalPerGram ? m : best,
   );
+}
+
+/**
+ * How much of `food` replaces a planned food so that `target` (calories or a
+ * macro) comes out the same, rounded to 5 g. `tooMuch` flags amounts nobody
+ * would eat, like matching dahi's fat with banana. null when `food` has none
+ * of that target.
+ */
+export function swapAmount(item: DietPlanItem, food: Food, target: SwapTarget) {
+  const t = SWAP_TARGETS.find((x) => x.key === target) ?? SWAP_TARGETS[0];
+  const planned = (Number(item.food[t.per100]) * Number(item.grams)) / 100;
+  const per100 = Number(food[t.per100]);
+  if (per100 <= 0 || planned <= 0) return null;
+  const grams = Math.max(5, Math.round((planned / per100) * 20) * 5);
+  const kcal = (Number(food.kcal_per_100g) * grams) / 100;
+  const plannedKcal = (Number(item.food.kcal_per_100g) * Number(item.grams)) / 100;
+  const tooMuch = grams > Math.max(MAX_SWAP_GRAMS, Number(item.grams) * 4);
+  return {
+    grams,
+    tooMuch,
+    note:
+      `${grams} g ${food.name} ≈ ${Math.round(planned)} ${t.unit}, the same as ${formatGrams(item.grams)} g ${item.food.name}.` +
+      (target === 'kcal' ? '' : `\nCalories: ${Math.round(kcal)} kcal, against ${Math.round(plannedKcal)} kcal planned.`),
+  };
+}
+
+/** What to match on by default: the planned food's main macro, or calories if that would take a silly amount. */
+export function defaultSwapTarget(item: DietPlanItem, food: Food): SwapTarget {
+  const main = mainMacro(item.food).key;
+  const byMain = swapAmount(item, food, main);
+  return byMain && !byMain.tooMuch ? main : 'kcal';
 }
 
 const formatGrams = (n: number) => Math.round(Number(n) * 10) / 10;
