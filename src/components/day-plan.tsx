@@ -238,7 +238,7 @@ export function DayPlan({ day, logs, onLogged }: Props) {
               variant="secondary"
               onPress={() => {
                 setChoosing(null);
-                router.push({ pathname: '/plan/swap', params: { day, planId: choosing.plan_id, itemId: choosing.id } });
+                router.push({ pathname: '/plan/swap', params: { day, itemId: choosing.id } });
               }}
             />
           </View>

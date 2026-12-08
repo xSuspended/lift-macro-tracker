@@ -82,14 +82,30 @@ const MACRO_INFO = [
  * for chicken). Rounded to 5 g. null when `food` has none of that macro.
  */
 export function swapAmount(item: DietPlanItem, food: Food) {
-  const main = MACRO_INFO.reduce((best, m) =>
-    item.food[m.per100] * m.kcalPerGram > item.food[best.per100] * best.kcalPerGram ? m : best,
-  );
-  const plannedGrams = (item.food[main.per100] * item.grams) / 100;
-  if (food[main.per100] <= 0 || plannedGrams <= 0) return null;
-  const grams = Math.max(5, Math.round((plannedGrams / food[main.per100]) * 20) * 5);
-  return { grams, note: `${grams} g gives the same ${Math.round(plannedGrams)} g of ${main.label} as ${item.grams} g ${item.food.name}.` };
+  const main = mainMacro(item.food);
+  const plannedGrams = (Number(item.food[main.per100]) * Number(item.grams)) / 100;
+  const per100 = Number(food[main.per100]);
+  if (per100 <= 0 || plannedGrams <= 0) return null;
+  const grams = Math.max(5, Math.round((plannedGrams / per100) * 20) * 5);
+  const kcal = (Number(food.kcal_per_100g) * grams) / 100;
+  const plannedKcal = (Number(item.food.kcal_per_100g) * Number(item.grams)) / 100;
+  return {
+    grams,
+    note:
+      `${grams} g ${food.name} ≈ ${Math.round(plannedGrams)} g ${main.label}, the same as ` +
+      `${formatGrams(item.grams)} g ${item.food.name}.\n` +
+      `Calories: ${Math.round(kcal)} kcal, against ${Math.round(plannedKcal)} kcal planned.`,
+  };
 }
+
+/** The macro a food is mostly there for: the one giving it the most calories. */
+export function mainMacro(food: Food) {
+  return MACRO_INFO.reduce((best, m) =>
+    Number(food[m.per100]) * m.kcalPerGram > Number(food[best.per100]) * best.kcalPerGram ? m : best,
+  );
+}
+
+const formatGrams = (n: number) => Math.round(Number(n) * 10) / 10;
 
 /** What a whole plan adds up to across all meals. */
 export function planDayTotals(totals: PlanMealTotals[], planId: string) {

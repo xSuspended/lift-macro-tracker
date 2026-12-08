@@ -1,6 +1,6 @@
 import { FOOD_COLUMNS } from './food';
 import { supabase } from './supabase';
-import type { DietPlan, Meal, PlanMealTotals } from './types';
+import type { DietPlan, DietPlanItem, Meal, PlanMealTotals } from './types';
 
 const PLAN_COLUMNS = `id, name, is_active, items:diet_plan_items(id, plan_id, meal, food_id, grams, food:foods(${FOOD_COLUMNS}))`;
 
@@ -66,6 +66,16 @@ export async function setActivePlan(id: string) {
 }
 
 // ---------- foods in a plan ----------
+
+export async function getPlanItem(id: string): Promise<DietPlanItem> {
+  const { data, error } = await supabase
+    .from('diet_plan_items')
+    .select(`id, plan_id, meal, food_id, grams, food:foods(${FOOD_COLUMNS})`)
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as unknown as DietPlanItem;
+}
 
 export async function addPlanItem(planId: string, meal: Meal, foodId: string, grams: number) {
   const { error } = await supabase.from('diet_plan_items').insert({ plan_id: planId, meal, food_id: foodId, grams });
