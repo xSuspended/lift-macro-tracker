@@ -25,6 +25,8 @@ type FoodCandidate = {
   fat_per_100g: number;
   serving_name: string | null;
   serving_grams: number | null;
+  /** Fibre, vitamins and minerals per 100 g, keyed as in the app's src/lib/nutrients.ts. */
+  nutrients: Record<string, number> | null;
 };
 
 const USER_AGENT = 'LiftMacroTracker/1.0';
@@ -75,7 +77,33 @@ function fromOpenFoodFacts(p: any): FoodCandidate | null {
     fat_per_100g: round(num(n.fat_100g) ?? 0),
     serving_name: servingGrams && servingUnit === 'g' ? servingName || 'serving' : null,
     serving_grams: servingGrams && servingGrams > 0 && servingUnit === 'g' ? servingGrams : null,
+    nutrients: offMicronutrients(n),
   };
+}
+
+// Open Food Facts gives every amount in grams per 100 g; the app's keys use mg or µg.
+const OFF_MICRONUTRIENTS: [key: string, field: string, factor: number][] = [
+  ['fiber_g', 'fiber_100g', 1],
+  ['sodium_mg', 'sodium_100g', 1000],
+  ['calcium_mg', 'calcium_100g', 1000],
+  ['iron_mg', 'iron_100g', 1000],
+  ['potassium_mg', 'potassium_100g', 1000],
+  ['magnesium_mg', 'magnesium_100g', 1000],
+  ['zinc_mg', 'zinc_100g', 1000],
+  ['vitamin_c_mg', 'vitamin-c_100g', 1000],
+  ['vitamin_a_ug', 'vitamin-a_100g', 1_000_000],
+  ['vitamin_d_ug', 'vitamin-d_100g', 1_000_000],
+  ['vitamin_b12_ug', 'vitamin-b12_100g', 1_000_000],
+];
+
+// deno-lint-ignore no-explicit-any
+function offMicronutrients(n: any) {
+  const out: Record<string, number> = {};
+  for (const [key, field, factor] of OFF_MICRONUTRIENTS) {
+    const v = num(n[field]);
+    if (v !== null) out[key] = v * factor;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 const OFF_FIELDS = 'code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit';
@@ -102,6 +130,52 @@ async function lookupOpenFoodFacts(barcode: string) {
 
 const NUTRIENT = { protein: 1003, fat: 1004, carbs: 1005, kcal: 1008, kcalAtwaterGeneral: 2047, kcalAtwaterSpecific: 2048 };
 
+// USDA nutrient ids for fibre, vitamins and minerals, first id preferred.
+// Keep the keys in step with NUTRIENTS in the app's src/lib/nutrients.ts.
+const MICRONUTRIENTS: Record<string, number[]> = {
+  fiber_g: [1079],
+  vitamin_a_ug: [1106],
+  vitamin_c_mg: [1162],
+  vitamin_d_ug: [1114],
+  vitamin_e_mg: [1109],
+  vitamin_k_ug: [1185],
+  thiamin_mg: [1165],
+  riboflavin_mg: [1166],
+  niacin_mg: [1167],
+  pantothenic_mg: [1170],
+  vitamin_b6_mg: [1175],
+  folate_ug: [1190, 1177],
+  vitamin_b12_ug: [1178],
+  choline_mg: [1180],
+  calcium_mg: [1087],
+  iron_mg: [1089],
+  magnesium_mg: [1090],
+  phosphorus_mg: [1091],
+  potassium_mg: [1092],
+  zinc_mg: [1095],
+  copper_mg: [1098],
+  manganese_mg: [1101],
+  selenium_ug: [1103],
+  sodium_mg: [1093],
+};
+const VITAMIN_D_IU = 1110; // 40 IU = 1 µg; branded foods often only give IU.
+
+function usdaMicronutrients(nutrient: (id: number) => number | null) {
+  const out: Record<string, number> = {};
+  for (const [key, ids] of Object.entries(MICRONUTRIENTS)) {
+    for (const id of ids) {
+      const v = nutrient(id);
+      if (v !== null) {
+        out[key] = v;
+        break;
+      }
+    }
+  }
+  const iu = nutrient(VITAMIN_D_IU);
+  if (out.vitamin_d_ug === undefined && iu !== null) out.vitamin_d_ug = iu / 40;
+  return Object.keys(out).length ? out : null;
+}
+
 // deno-lint-ignore no-explicit-any
 function fromUsda(f: any): FoodCandidate | null {
   // deno-lint-ignore no-explicit-any
@@ -127,6 +201,7 @@ function fromUsda(f: any): FoodCandidate | null {
     // "1 CONTAINER" -> "1 container", "5.3 ONZ" -> "5.3 oz"
     serving_name: servingGrams ? household.toLowerCase().replace(/\bonz\b/g, 'oz') || 'serving' : null,
     serving_grams: servingGrams,
+    nutrients: usdaMicronutrients(nutrient),
   };
 }
 
