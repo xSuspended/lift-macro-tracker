@@ -126,6 +126,31 @@ export type SavedMeal = {
   items: { food_id: string; grams: number; food_name: string }[];
 };
 
+export type DietPlanItem = {
+  id: string;
+  meal: Meal;
+  food_id: string;
+  grams: number;
+  food: Food;
+};
+
+export type DietPlan = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  items: DietPlanItem[];
+};
+
+/** One row of the `diet_plan_totals` view: what one meal of a plan adds up to. */
+export type PlanMealTotals = {
+  plan_id: string;
+  meal: Meal;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
 export type WorkoutHistoryItem = {
   id: string;
   started_at: string;

@@ -8,7 +8,7 @@ export const MEALS: { key: Meal; label: string }[] = [
   { key: 'snack', label: 'Snacks' },
 ];
 
-const FOOD_COLUMNS =
+export const FOOD_COLUMNS =
   'id, user_id, name, brand, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, serving_name, serving_grams, source, source_ref';
 const LOG_COLUMNS =
   'id, logged_on, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, created_at, food:foods(serving_name, serving_grams)';
