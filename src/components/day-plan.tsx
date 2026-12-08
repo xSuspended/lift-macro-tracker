@@ -5,12 +5,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { Button } from '@/components/button';
 import { SelectModal } from '@/components/select-modal';
+import { Sheet } from '@/components/sheet';
 import { listDietPlans, listPlanDays, listPlanTotals, logPlanMeal, planIdForDay, setDayPlan } from '@/lib/diet-plans';
-import { MEALS } from '@/lib/food';
+import { logFood, MEALS } from '@/lib/food';
 import { errorMessage, formatNumber } from '@/lib/format';
 import { compareMeal, describeSwap, macroAccuracy, mealTotals, planDayTotals, sumMacros } from '@/lib/plan-accuracy';
 import { colors, radius, spacing, TAP_TARGET } from '@/lib/theme';
-import type { DietPlan, FoodLog, Meal, PlanMealTotals } from '@/lib/types';
+import type { DietPlan, DietPlanItem, FoodLog, Meal, PlanMealTotals } from '@/lib/types';
 
 type Props = {
   day: string;
@@ -39,6 +40,8 @@ export function DayPlan({ day, logs, onLogged }: Props) {
   const [data, setData] = useState<Loaded | null>(null);
   const [picking, setPicking] = useState(false);
   const [busyMeal, setBusyMeal] = useState<Meal | null>(null);
+  const [choosing, setChoosing] = useState<DietPlanItem | null>(null);
+  const [busyItem, setBusyItem] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -62,6 +65,21 @@ export function DayPlan({ day, logs, onLogged }: Props) {
       setError(errorMessage(e));
     } finally {
       setBusyMeal(null);
+    }
+  }
+
+  async function handleLogItem(item: DietPlanItem) {
+    setError(null);
+    setBusyItem(true);
+    try {
+      await logFood(day, item.meal, item.food_id, item.grams);
+      setChoosing(null);
+      onLogged();
+    } catch (e) {
+      setError(errorMessage(e));
+      setChoosing(null);
+    } finally {
+      setBusyItem(false);
     }
   }
 
@@ -164,7 +182,12 @@ export function DayPlan({ day, logs, onLogged }: Props) {
                 {items.map((item) => {
                   const done = c.matched.has(item.food_id);
                   return (
-                    <View key={item.id} style={styles.item}>
+                    <Pressable
+                      key={item.id}
+                      disabled={done}
+                      onPress={() => setChoosing(item)}
+                      accessibilityLabel={done ? undefined : `Log or swap ${item.food.name}`}
+                      style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
                       <Ionicons
                         name={done ? 'checkmark-circle' : 'ellipse-outline'}
                         size={20}
@@ -174,7 +197,8 @@ export function DayPlan({ day, logs, onLogged }: Props) {
                         {item.food.name}
                       </Text>
                       <Text style={styles.dim}>{formatNumber(item.grams)} g</Text>
-                    </View>
+                      {done ? null : <Ionicons name="swap-horizontal" size={18} color={colors.accent} />}
+                    </Pressable>
                   );
                 })}
 
@@ -201,6 +225,25 @@ export function DayPlan({ day, logs, onLogged }: Props) {
           })}
         </>
       ) : null}
+
+      <Sheet visible={choosing !== null} title={choosing?.food.name ?? ''} onClose={() => setChoosing(null)}>
+        {choosing ? (
+          <View style={styles.sheetBody}>
+            <Text style={styles.dim}>
+              Planned: {formatNumber(choosing.grams)} g for {MEALS.find((m) => m.key === choosing.meal)?.label.toLowerCase()}
+            </Text>
+            <Button label={`Log ${formatNumber(choosing.grams)} g as planned`} onPress={() => handleLogItem(choosing)} loading={busyItem} />
+            <Button
+              label="Swap for another food"
+              variant="secondary"
+              onPress={() => {
+                setChoosing(null);
+                router.push({ pathname: '/plan/swap', params: { day, planId: choosing.plan_id, itemId: choosing.id } });
+              }}
+            />
+          </View>
+        ) : null}
+      </Sheet>
 
       <SelectModal
         visible={picking}
@@ -236,7 +279,8 @@ const styles = StyleSheet.create({
   dim: { color: colors.textDim, fontSize: 14 },
   error: { color: colors.danger, fontSize: 15 },
   swap: { color: colors.warning, fontSize: 14 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, borderRadius: radius.sm, paddingHorizontal: spacing.xs },
+  sheetBody: { gap: spacing.md },
   itemName: { flex: 1 },
   picker: {
     flexDirection: 'row',

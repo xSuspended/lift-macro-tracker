@@ -128,6 +128,7 @@ export type SavedMeal = {
 
 export type DietPlanItem = {
   id: string;
+  plan_id: string;
   meal: Meal;
   food_id: string;
   grams: number;

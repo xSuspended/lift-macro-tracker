@@ -175,6 +175,7 @@ export default function DietPlanScreen() {
         food={editing?.food ?? null}
         initialGrams={editing?.grams}
         submitLabel="Save"
+        deleteLabel="Remove from plan"
         onClose={() => setEditing(null)}
         onSubmit={async (grams) => {
           if (!editing) return;

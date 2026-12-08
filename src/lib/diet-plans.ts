@@ -2,7 +2,7 @@ import { FOOD_COLUMNS } from './food';
 import { supabase } from './supabase';
 import type { DietPlan, Meal, PlanMealTotals } from './types';
 
-const PLAN_COLUMNS = `id, name, is_active, items:diet_plan_items(id, meal, food_id, grams, food:foods(${FOOD_COLUMNS}))`;
+const PLAN_COLUMNS = `id, name, is_active, items:diet_plan_items(id, plan_id, meal, food_id, grams, food:foods(${FOOD_COLUMNS}))`;
 
 // ---------- plans ----------
 

@@ -1,4 +1,4 @@
-import type { DayTotals, DietPlanItem, FoodLog, Meal, PlanMealTotals } from './types';
+import type { DayTotals, DietPlanItem, Food, FoodLog, Meal, PlanMealTotals } from './types';
 
 export type MacroAmounts = Pick<DayTotals, 'protein_g' | 'carbs_g' | 'fat_g'>;
 
@@ -68,6 +68,27 @@ export function describeSwap(missing: string[], extra: string[]) {
 function listNames(names: string[]) {
   if (names.length === 1) return names[0];
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+const MACRO_INFO = [
+  { key: 'protein', per100: 'protein_per_100g', kcalPerGram: 4, label: 'protein' },
+  { key: 'carbs', per100: 'carbs_per_100g', kcalPerGram: 4, label: 'carbs' },
+  { key: 'fat', per100: 'fat_per_100g', kcalPerGram: 9, label: 'fat' },
+] as const;
+
+/**
+ * How much of `food` replaces a planned food: enough to give the same grams of
+ * the macro the planned food is mostly there for (carbs for potatoes, protein
+ * for chicken). Rounded to 5 g. null when `food` has none of that macro.
+ */
+export function swapAmount(item: DietPlanItem, food: Food) {
+  const main = MACRO_INFO.reduce((best, m) =>
+    item.food[m.per100] * m.kcalPerGram > item.food[best.per100] * best.kcalPerGram ? m : best,
+  );
+  const plannedGrams = (item.food[main.per100] * item.grams) / 100;
+  if (food[main.per100] <= 0 || plannedGrams <= 0) return null;
+  const grams = Math.max(5, Math.round((plannedGrams / food[main.per100]) * 20) * 5);
+  return { grams, note: `${grams} g gives the same ${Math.round(plannedGrams)} g of ${main.label} as ${item.grams} g ${item.food.name}.` };
 }
 
 /** What a whole plan adds up to across all meals. */

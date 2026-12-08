@@ -18,6 +18,10 @@ type Props = {
   /** Amount to start from when editing an entry. */
   initialGrams?: number;
   onDelete?: () => Promise<void>;
+  /** Label for the delete button; "Remove from diary" by default. */
+  deleteLabel?: string;
+  /** A line of help shown above the amount. */
+  note?: string;
 };
 
 /** Choose how much of a food, in servings or grams, with a live nutrition preview. */
@@ -30,7 +34,15 @@ export function AmountSheet({ food, onClose, ...rest }: Props) {
   );
 }
 
-function AmountForm({ food, submitLabel, onSubmit, initialGrams, onDelete }: Omit<Props, 'onClose'> & { food: Food }) {
+function AmountForm({
+  food,
+  submitLabel,
+  onSubmit,
+  initialGrams,
+  onDelete,
+  deleteLabel = 'Remove from diary',
+  note,
+}: Omit<Props, 'onClose'> & { food: Food }) {
   const servingGrams = food.serving_grams && food.serving_grams > 0 ? food.serving_grams : null;
   const startGrams = initialGrams ?? servingGrams ?? 100;
   const startInServings = servingGrams !== null && Number.isInteger((startGrams / servingGrams) * 2);
@@ -67,6 +79,8 @@ function AmountForm({ food, submitLabel, onSubmit, initialGrams, onDelete }: Omi
         {food.brand ? `${food.brand} · ` : ''}
         {formatNumber(food.kcal_per_100g)} kcal per 100 g
       </Text>
+
+      {note ? <Text style={styles.note}>{note}</Text> : null}
 
       {servingGrams ? (
         <Segmented
@@ -120,7 +134,7 @@ function AmountForm({ food, submitLabel, onSubmit, initialGrams, onDelete }: Omi
       />
       {onDelete ? (
         <Button
-          label="Remove from diary"
+          label={deleteLabel}
           onPress={() => run('delete', onDelete)}
           variant="danger"
           loading={busy === 'delete'}
@@ -134,6 +148,7 @@ function AmountForm({ food, submitLabel, onSubmit, initialGrams, onDelete }: Omi
 const styles = StyleSheet.create({
   form: { gap: spacing.md },
   per100: { color: colors.textDim, fontSize: 14 },
+  note: { color: colors.accent, fontSize: 14, lineHeight: 20 },
   preview: { alignItems: 'center', gap: 6, paddingVertical: spacing.xs },
   previewKcal: { color: colors.text, fontSize: 32, fontWeight: '700' },
   previewUnit: { color: colors.textDim, fontSize: 16, fontWeight: '400' },
