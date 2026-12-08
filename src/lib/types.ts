@@ -86,6 +86,8 @@ export type Food = {
   serving_grams: number | null;
   source: string;
   source_ref: string | null;
+  /** Fibre, vitamins and minerals per 100 g (see src/lib/nutrients.ts), or null if not known. */
+  nutrients: Record<string, number> | null;
 };
 
 export type FoodLog = {
@@ -101,7 +103,7 @@ export type FoodLog = {
   carbs_g: number;
   fat_g: number;
   created_at: string;
-  food: Pick<Food, 'serving_name' | 'serving_grams'> | null;
+  food: Pick<Food, 'serving_name' | 'serving_grams' | 'nutrients'> | null;
 };
 
 /** One row of the `daily_nutrition` view. */

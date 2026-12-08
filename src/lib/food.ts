@@ -9,9 +9,9 @@ export const MEALS: { key: Meal; label: string }[] = [
 ];
 
 export const FOOD_COLUMNS =
-  'id, user_id, name, brand, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, serving_name, serving_grams, source, source_ref';
+  'id, user_id, name, brand, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, serving_name, serving_grams, source, source_ref, nutrients';
 const LOG_COLUMNS =
-  'id, logged_on, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, created_at, food:foods(serving_name, serving_grams)';
+  'id, logged_on, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, created_at, food:foods(serving_name, serving_grams, nutrients)';
 
 // ---------- targets ----------
 
@@ -62,7 +62,7 @@ export type FoodInput = Pick<
 >;
 
 /** `source` defaults to "custom"; foods found online pass where they came from. */
-export async function createFood(food: FoodInput & Partial<Pick<Food, 'source' | 'source_ref'>>): Promise<Food> {
+export async function createFood(food: FoodInput & Partial<Pick<Food, 'source' | 'source_ref' | 'nutrients'>>): Promise<Food> {
   const { data, error } = await supabase.from('foods').insert(food).select(FOOD_COLUMNS).single();
   if (error) throw error;
   return data;

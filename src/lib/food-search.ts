@@ -1,5 +1,6 @@
 import { createFood, getFood } from './food';
 import type { TableSource } from './food-tables';
+import { saveFoodNutrients, type NutrientValues } from './nutrients';
 import { supabase } from './supabase';
 import type { Food } from './types';
 
@@ -15,6 +16,8 @@ export type FoodCandidate = {
   fat_per_100g: number;
   serving_name: string | null;
   serving_grams: number | null;
+  /** Fibre, vitamins and minerals per 100 g, when the source has them (USDA has most). */
+  nutrients?: NutrientValues | null;
 };
 
 export const SOURCE_LABELS: Record<FoodCandidate['source'], string> = {
@@ -79,6 +82,14 @@ export async function saveFoundFood(candidate: FoodCandidate): Promise<Food> {
     .maybeSingle();
   if (error) throw error;
 
-  if (existing) return getFood(existing.id);
-  return createFood(candidate);
+  if (existing) {
+    const food = await getFood(existing.id);
+    // Saved before fibre and vitamins were kept: add them now.
+    if (!food.nutrients && candidate.nutrients) {
+      await saveFoodNutrients(food.id, candidate.nutrients);
+      return { ...food, nutrients: candidate.nutrients };
+    }
+    return food;
+  }
+  return createFood({ ...candidate, nutrients: candidate.nutrients ?? null });
 }
